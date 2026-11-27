@@ -5,9 +5,10 @@
 
 ## 构建
 
-在 SDK 根目录或任意目录执行：
+从仓库根目录进入 SDK 目录后执行：
 
 ```bash
+cd sdk
 bash scripts/build_csharp.sh -r --jobs=8
 ```
 
@@ -30,11 +31,33 @@ GCC/Clang、Python 3、patchelf、binutils，以及原有 Java native 构建所�
 版本以仓库 `VERSION` 和构建时生成的 `dist/api-parity.json` 为准。
 构建检查覆盖打包与互操作，设备、直播和飞控仍需在目标业务环境单独验证。
 
-## 业务项目引用
+## 在 .NET 8 项目验证安装
+
+以下示例承接上面的构建命令，从仓库的 `sdk/` 目录开始，在 Linux x64 主机运行。
+先用一个控制台项目读取原生 SDK 版本，这一步无需连接底座。
 
 ```bash
-dotnet add package flight_hub_sdk --version 3.4.1 --source /path/to/sdk/build/csharp/dist
+feed="$(pwd)/build/csharp/dist"
+version="$(tr -d '[:space:]' < VERSION)"
+demo="$(mktemp -d)"
+dotnet new console --framework net8.0 --output "$demo"
+cd "$demo"
+dotnet add package flight_hub_sdk --version "$version" --source "$feed"
+cat > Program.cs <<'CS'
+using Sdk = FlightHubSdk.FlightHubSdk;
+Console.WriteLine(Sdk.getVersion());
+CS
+dotnet run --no-restore
 ```
+
+对于 3.4.1 包，预期输出包含 `3.4.1.0`。接入现有项目时，在业务项目目录运行相同的
+`dotnet add package` 命令即可。团队和 CI 可把生成的 nupkg 放到共享 NuGet 源，
+并在项目的 NuGet.Config 中配置该源，供后续还原使用。
+
+## 连接上云 API 2 底座
+
+在服务启动时设置鉴权头并初始化一次。将下面的地址、协议、端口和凭证替换为实际部署值，
+凭证从业务系统的配置或密钥服务读取。
 
 ```csharp
 using FlightHubSdk;
